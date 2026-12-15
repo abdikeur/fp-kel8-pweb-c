@@ -30,7 +30,11 @@ func main() {
 	mux.HandleFunc("GET /admin", requireStaff(dashboard("Admin Area", "Only admins and the owner can see this page.")))
 
 	// Owner only
-	mux.HandleFunc("GET /owner", requireOwner(dashboard("Owner Area", "Only the owner can see this page.")))
+	// Owner only
+	mux.HandleFunc("GET /owner", requireOwner(ownerDashboardHandler))
+	mux.HandleFunc("POST /owner/users/create", requireOwner(ownerCreateUserHandler))
+	mux.HandleFunc("POST /owner/users/role", requireOwner(ownerChangeRoleHandler))
+	mux.HandleFunc("POST /owner/users/delete", requireOwner(ownerDeleteUserHandler))
 
 	srv := &http.Server{
 		Addr:              ":8080",
