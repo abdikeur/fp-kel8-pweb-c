@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Ricemary - Menu</title>
+    <title>Nasi Uduk - Menu</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <style>
         .hero { background: linear-gradient(135deg, #7a4a1d, #c8812f); color: #fff; }
@@ -13,19 +13,11 @@
     </style>
 </head>
 <body class="bg-light">
-    <nav class="navbar navbar-dark bg-dark">
-        <div class="container">
-            <a class="navbar-brand" href="/">Ricemary</a>
-            <div class="d-flex gap-2">
-                <a href="#" class="btn btn-outline-light btn-sm disabled">Login</a>
-                <a href="#" class="btn btn-warning btn-sm disabled">Register</a>
-            </div>
-        </div>
-    </nav>
+    {{template "navbar" .User}}
 
     <header class="hero py-5 text-center">
         <div class="container">
-            <h1 class="display-5 fw-bold">Ricemary</h1>
+            <h1 class="display-5 fw-bold">Nasi Uduk Online</h1>
             <p class="lead mb-0">Hangat, gurih, diantar ke rumah Anda.</p>
         </div>
     </header>
@@ -53,6 +45,7 @@
         <p class="text-center text-muted">Menu belum tersedia.</p>
         {{end}}
     </main>
+
 
 </body>
 </html>

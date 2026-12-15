@@ -18,10 +18,11 @@ type MenuCategory struct {
 }
 
 type HomePage struct {
+	User       Session
 	Categories []MenuCategory
 }
 
-func homeHandler(w http.ResponseWriter, r *http.Request) {
+func homeHandler(w http.ResponseWriter, r *http.Request, s Session) {
 	rows, err := db.Query(`
 		SELECT c.id, c.name, m.id, m.name, m.description, m.price
 		FROM menu_items m
@@ -35,7 +36,7 @@ func homeHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	defer rows.Close()
 
-	page := HomePage{}
+	page := HomePage{User: s}
 	lastCat := 0
 	for rows.Next() {
 		var catID int

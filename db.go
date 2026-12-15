@@ -2,9 +2,10 @@ package main
 
 import (
 	"database/sql"
+	"errors"
 	"log"
 
-	_ "github.com/go-sql-driver/mysql"
+	"github.com/go-sql-driver/mysql"
 )
 
 var db *sql.DB
@@ -19,4 +20,12 @@ func connectDB() {
 	if err = db.Ping(); err != nil {
 		log.Fatal("Connection failed: ", err)
 	}
+}
+
+func mysqlErrNo(err error) uint16 {
+	var me *mysql.MySQLError
+	if errors.As(err, &me) {
+		return me.Number
+	}
+	return 0
 }

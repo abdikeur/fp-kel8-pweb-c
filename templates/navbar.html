@@ -1,0 +1,32 @@
+{{define "navbar"}}
+<nav class="navbar navbar-dark bg-dark">
+    <div class="container">
+        <a class="navbar-brand" href="/">Nasi Uduk</a>
+        <div class="d-flex align-items-center gap-2">
+            {{if .IsLoggedIn}}
+            <a href="/member" class="btn btn-outline-light btn-sm">My Account</a>
+            {{end}}
+            {{if .IsStaff}}
+            <a href="/admin" class="btn btn-outline-light btn-sm">Admin</a>
+            {{end}}
+            {{if .IsOwner}}
+            <a href="/owner" class="btn btn-outline-light btn-sm">Owner</a>
+            {{end}}
+
+            {{if .IsLoggedIn}}
+            <span class="text-white small">
+                {{.Username}}
+                <span class="badge bg-secondary">{{.Role}}</span>
+            </span>
+            <form method="POST" action="/logout" class="d-inline">
+                <input type="hidden" name="csrf" value="{{.CSRF}}">
+                <button type="submit" class="btn btn-danger btn-sm">Logout</button>
+            </form>
+            {{else}}
+            <a href="/login" class="btn btn-outline-light btn-sm">Login</a>
+            <a href="/register" class="btn btn-warning btn-sm">Register</a>
+            {{end}}
+        </div>
+    </div>
+</nav>
+{{end}}
