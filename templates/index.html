@@ -17,6 +17,12 @@
         <div class="container">
             <h1 class="display-5 fw-bold">Ricemary</h1>
             <p class="lead mb-3">Hangat, gurih, diantar ke rumah Anda.</p>
+            <div class="mb-3">
+                <span class="badge bg-dark bg-opacity-75 fs-6 fw-normal px-3 py-2">
+                    {{.Weather.Summary}} &bull; {{.Weather.DeliveryEst}}
+                </span>
+            </div>
+            <a href="/menu" class="btn btn-warning btn-lg fw-semibold">Explore Full Menu</a>
         </div>
     </header>
 

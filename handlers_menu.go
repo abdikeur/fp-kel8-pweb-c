@@ -22,6 +22,7 @@ type MenuCategory struct {
 
 type HomePage struct {
 	User       Session
+	Weather    WeatherInfo
 	Categories []MenuCategory
 }
 
@@ -70,7 +71,10 @@ func homeHandler(w http.ResponseWriter, r *http.Request, s Session) {
 	}
 	defer rows.Close()
 
-	page := HomePage{User: s}
+	page := HomePage{
+		User:    s,
+		Weather: getSurabayaWeather(),
+	}
 	lastCat := 0
 	for rows.Next() {
 		var catID int
