@@ -17,22 +17,31 @@ func main() {
 
 	mux := http.NewServeMux()
 
-	// Everyone (guests included)
+	// Public & Cart / Checkout
 	mux.HandleFunc("GET /{$}", withSession(homeHandler))
+	mux.HandleFunc("GET /menu", withSession(publicMenuHandler))
+	mux.HandleFunc("/cart", withSession(cartHandler))
+	mux.HandleFunc("/checkout", withSession(checkoutHandler))
+
+	// Auth
 	mux.HandleFunc("/login", withSession(loginHandler))
 	mux.HandleFunc("/register", withSession(registerHandler))
 	mux.HandleFunc("POST /logout", withSession(logoutHandler))
 
 	// Member, admin, owner
 	mux.HandleFunc("GET /member", requireMember(dashboard("My Account", "Members, admins and the owner can see this page.")))
+	mux.HandleFunc("GET /orders", requireMember(myOrdersHandler))
+	mux.HandleFunc("POST /orders/cancel", requireMember(cancelOrderHandler))
 
-	// Admin and owner (Menu Management)
-	mux.HandleFunc("GET /menu", requireStaff(menuDashboardHandler))
-	mux.HandleFunc("POST /menu/create", requireStaff(createMenuHandler))
-	mux.HandleFunc("POST /menu/update", requireStaff(updateMenuHandler))
-	mux.HandleFunc("POST /menu/delete", requireStaff(deleteMenuHandler))
+	// Admin and owner
+	mux.HandleFunc("GET /manage_order", requireStaff(manageOrdersHandler))
+	mux.HandleFunc("POST /manage_order/status", requireStaff(updateOrderStatusHandler))
+	mux.HandleFunc("GET /manage_menu", requireStaff(menuDashboardHandler))
+	mux.HandleFunc("POST /manage_menu/create", requireStaff(createMenuHandler))
+	mux.HandleFunc("POST /manage_menu/update", requireStaff(updateMenuHandler))
+	mux.HandleFunc("POST /manage_menu/delete", requireStaff(deleteMenuHandler))
 
-	// Owner only (User Management)
+	// Owner only
 	mux.HandleFunc("GET /owner", requireOwner(ownerDashboardHandler))
 	mux.HandleFunc("POST /owner/users/create", requireOwner(ownerCreateUserHandler))
 	mux.HandleFunc("POST /owner/users/role", requireOwner(ownerChangeRoleHandler))

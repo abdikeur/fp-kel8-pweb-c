@@ -15,6 +15,7 @@ type MenuItem struct {
 }
 
 type MenuCategory struct {
+	ID    int
 	Name  string
 	Items []MenuItem
 }
@@ -27,6 +28,14 @@ type HomePage struct {
 type CategoryOption struct {
 	ID   int
 	Name string
+}
+
+type PublicMenuPage struct {
+	User           Session
+	Categories     []CategoryOption
+	ActiveCategory int
+	Groups         []MenuCategory
+	Notice         string
 }
 
 type MenuManageRow struct {
@@ -73,13 +82,84 @@ func homeHandler(w http.ResponseWriter, r *http.Request, s Session) {
 			return
 		}
 		if catID != lastCat {
-			page.Categories = append(page.Categories, MenuCategory{Name: catName})
+			page.Categories = append(page.Categories, MenuCategory{ID: catID, Name: catName})
 			lastCat = catID
 		}
 		last := &page.Categories[len(page.Categories)-1]
-		last.Items = append(last.Items, it)
+		if len(last.Items) < 3 {
+			last.Items = append(last.Items, it)
+		}
 	}
 	tpl.ExecuteTemplate(w, "index.html", page)
+}
+
+func publicMenuHandler(w http.ResponseWriter, r *http.Request, s Session) {
+	catRows, err := db.Query("SELECT id, name FROM categories ORDER BY id ASC")
+	if err != nil {
+		log.Println(err)
+		http.Error(w, "Server error", http.StatusInternalServerError)
+		return
+	}
+	defer catRows.Close()
+
+	activeCat, _ := strconv.Atoi(r.URL.Query().Get("category"))
+	page := PublicMenuPage{User: s, ActiveCategory: activeCat}
+
+	if r.URL.Query().Get("added") == "1" {
+		page.Notice = "Item added to your cart."
+	} else if id, err := strconv.Atoi(r.URL.Query().Get("ordered")); err == nil && id > 0 {
+		page.Notice = "Order #" + strconv.Itoa(id) + " placed!"
+	}
+
+	for catRows.Next() {
+		var c CategoryOption
+		if err := catRows.Scan(&c.ID, &c.Name); err != nil {
+			log.Println(err)
+			http.Error(w, "Server error", http.StatusInternalServerError)
+			return
+		}
+		page.Categories = append(page.Categories, c)
+	}
+
+	query := `
+		SELECT c.id, c.name, m.id, m.name, m.description, m.price
+		FROM menu_items m
+		JOIN categories c ON m.category_id = c.id
+		WHERE m.is_available = 1`
+	var args []any
+	if activeCat > 0 {
+		query += " AND c.id = ?"
+		args = append(args, activeCat)
+	}
+	query += " ORDER BY c.id, m.name"
+
+	rows, err := db.Query(query, args...)
+	if err != nil {
+		log.Println(err)
+		http.Error(w, "Server error", http.StatusInternalServerError)
+		return
+	}
+	defer rows.Close()
+
+	lastCat := 0
+	for rows.Next() {
+		var catID int
+		var catName string
+		var it MenuItem
+		if err := rows.Scan(&catID, &catName, &it.ID, &it.Name, &it.Description, &it.Price); err != nil {
+			log.Println(err)
+			http.Error(w, "Server error", http.StatusInternalServerError)
+			return
+		}
+		if catID != lastCat {
+			page.Groups = append(page.Groups, MenuCategory{ID: catID, Name: catName})
+			lastCat = catID
+		}
+		last := &page.Groups[len(page.Groups)-1]
+		last.Items = append(last.Items, it)
+	}
+
+	tpl.ExecuteTemplate(w, "menu.html", page)
 }
 
 func renderMenuDashboard(w http.ResponseWriter, s Session, msg string, success bool) {
@@ -91,11 +171,7 @@ func renderMenuDashboard(w http.ResponseWriter, s Session, msg string, success b
 	}
 	defer catRows.Close()
 
-	page := MenuDashboardPage{
-		User:    s,
-		Message: msg,
-		Success: success,
-	}
+	page := MenuDashboardPage{User: s, Message: msg, Success: success}
 	for catRows.Next() {
 		var c CategoryOption
 		if err := catRows.Scan(&c.ID, &c.Name); err != nil {
@@ -145,15 +221,8 @@ func createMenuHandler(w http.ResponseWriter, r *http.Request, s Session) {
 		isAvailable = 1
 	}
 
-	switch {
-	case categoryID <= 0:
-		renderMenuDashboard(w, s, "Please choose a valid category.", false)
-		return
-	case name == "":
-		renderMenuDashboard(w, s, "Menu item name is required.", false)
-		return
-	case err != nil || price <= 0:
-		renderMenuDashboard(w, s, "Price must be a positive number.", false)
+	if categoryID <= 0 || name == "" || err != nil || price <= 0 {
+		renderMenuDashboard(w, s, "All fields must be valid and price > 0.", false)
 		return
 	}
 
@@ -161,15 +230,12 @@ func createMenuHandler(w http.ResponseWriter, r *http.Request, s Session) {
 		"INSERT INTO menu_items (category_id, name, description, price, is_available) VALUES (?, ?, ?, ?, ?)",
 		categoryID, name, description, price, isAvailable,
 	)
-	switch {
-	case err == nil:
-		renderMenuDashboard(w, s, "Menu item '"+name+"' added.", true)
-	case mysqlErrNo(err) == 1452:
-		renderMenuDashboard(w, s, "Selected category does not exist.", false)
-	default:
+	if err != nil {
 		log.Println(err)
 		renderMenuDashboard(w, s, "Could not add menu item.", false)
+		return
 	}
+	renderMenuDashboard(w, s, "Menu item '"+name+"' added.", true)
 }
 
 func updateMenuHandler(w http.ResponseWriter, r *http.Request, s Session) {
@@ -183,11 +249,7 @@ func updateMenuHandler(w http.ResponseWriter, r *http.Request, s Session) {
 		isAvailable = 1
 	}
 
-	switch {
-	case errID != nil || id <= 0:
-		renderMenuDashboard(w, s, "Invalid menu ID.", false)
-		return
-	case categoryID <= 0 || name == "" || errPrice != nil || price <= 0:
+	if errID != nil || id <= 0 || categoryID <= 0 || name == "" || errPrice != nil || price <= 0 {
 		renderMenuDashboard(w, s, "All fields must be valid and price > 0.", false)
 		return
 	}
@@ -196,19 +258,16 @@ func updateMenuHandler(w http.ResponseWriter, r *http.Request, s Session) {
 		"UPDATE menu_items SET category_id = ?, name = ?, description = ?, price = ?, is_available = ? WHERE id = ?",
 		categoryID, name, description, price, isAvailable, id,
 	)
-	switch {
-	case err == nil:
-		if n, _ := res.RowsAffected(); n == 0 {
-			renderMenuDashboard(w, s, "Menu item not found.", false)
-			return
-		}
-		renderMenuDashboard(w, s, "Menu item '"+name+"' updated.", true)
-	case mysqlErrNo(err) == 1452:
-		renderMenuDashboard(w, s, "Selected category does not exist.", false)
-	default:
+	if err != nil {
 		log.Println(err)
 		renderMenuDashboard(w, s, "Could not update menu item.", false)
+		return
 	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		renderMenuDashboard(w, s, "Menu item not found.", false)
+		return
+	}
+	renderMenuDashboard(w, s, "Menu item '"+name+"' updated.", true)
 }
 
 func deleteMenuHandler(w http.ResponseWriter, r *http.Request, s Session) {

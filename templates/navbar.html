@@ -3,11 +3,18 @@
     <div class="container">
         <a class="navbar-brand" href="/">Ricemary</a>
         <div class="d-flex align-items-center gap-2">
+            <a href="/menu" class="btn btn-outline-light btn-sm">Menu</a>
+            <a href="/cart" class="btn btn-outline-light btn-sm">
+                Cart{{if gt .CartCount 0}} <span class="badge bg-warning text-dark">{{.CartCount}}</span>{{end}}
+            </a>
+
             {{if .IsLoggedIn}}
+            <a href="/orders" class="btn btn-outline-light btn-sm">My Orders</a>
             <a href="/member" class="btn btn-outline-light btn-sm">My Account</a>
             {{end}}
             {{if .IsStaff}}
-            <a href="/menu" class="btn btn-outline-light btn-sm">Manage Menu</a>
+            <a href="/manage_order" class="btn btn-outline-light btn-sm">Manage Orders</a>
+            <a href="/manage_menu" class="btn btn-outline-light btn-sm">Manage Menu</a>
             {{end}}
             {{if .IsOwner}}
             <a href="/owner" class="btn btn-outline-light btn-sm">Manage Users</a>

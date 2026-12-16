@@ -17,11 +17,11 @@
         <div class="row g-4">
             <div class="col-lg-4">
                 <div class="card shadow-sm">
-                    <div class="card-header bg-success text-white">
+                    <div class="card-header bg-dark text-white">
                         <h5 class="mb-0">Add Menu Item</h5>
                     </div>
                     <div class="card-body">
-                        <form method="POST" action="/menu/create">
+                        <form method="POST" action="/manage_menu/create">
                             <input type="hidden" name="csrf" value="{{.User.CSRF}}">
                             <div class="mb-3">
                                 <label for="category_id" class="form-label">Category</label>
@@ -45,10 +45,10 @@
                             </div>
                             <div class="form-check mb-4">
                                 <input class="form-check-input" type="checkbox" id="is_available" name="is_available" value="1" checked>
-                                <label class="form-check-label" for="is_available">Available on public menu</label>
+                                <label class="form-check-label" for="is_available">Active on public menu</label>
                             </div>
                             <div class="d-grid">
-                                <button type="submit" class="btn btn-success">Add Item</button>
+                                <button type="submit" class="btn btn-dark">Add Item</button>
                             </div>
                         </form>
                     </div>
@@ -58,11 +58,11 @@
             <div class="col-lg-8">
                 <div class="card shadow-sm">
                     <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
-                        <h5 class="mb-0">Menu Items</h5>
+                        <h5 class="mb-0">Manage Menu</h5>
                         <span class="badge bg-light text-dark">{{len .Items}} items</span>
                     </div>
                     <div class="card-body table-responsive">
-                        <table class="table table-bordered align-middle mb-0">
+                        <table class="table table-bordered table-striped align-middle mb-0">
                             <thead class="table-dark">
                                 <tr>
                                     <th>ID</th>
@@ -75,33 +75,35 @@
                             <tbody>
                                 {{range .Items}}
                                 <tr>
-                                    <td>{{.ID}}</td>
                                     <td>
-                                        <form method="POST" action="/menu/update" id="edit-{{.ID}}">
+                                        {{.ID}}
+                                        <form method="POST" action="/manage_menu/update" id="edit-{{.ID}}">
                                             <input type="hidden" name="csrf" value="{{$.User.CSRF}}">
                                             <input type="hidden" name="id" value="{{.ID}}">
-                                            <select name="category_id" class="form-select form-select-sm mb-1">
-                                                {{$curCat := .CategoryID}}
-                                                {{range $.Categories}}
-                                                <option value="{{.ID}}" {{if eq .ID $curCat}}selected{{end}}>{{.Name}}</option>
-                                                {{end}}
-                                            </select>
-                                            <input type="text" name="name" value="{{.Name}}" class="form-control form-control-sm mb-1" required>
-                                            <input type="text" name="description" value="{{.Description}}" class="form-control form-control-sm" placeholder="Description">
-                                    </td>
-                                    <td style="width: 120px;">
-                                            <input type="number" name="price" value="{{.Price}}" min="100" step="100" class="form-control form-control-sm" required>
+                                        </form>
                                     </td>
                                     <td>
-                                            <div class="form-check">
-                                                <input class="form-check-input" type="checkbox" name="is_available" value="1" {{if .IsAvailable}}checked{{end}}>
-                                                <label class="form-check-label small">Active</label>
-                                            </div>
-                                        </form>
+                                        <select name="category_id" form="edit-{{.ID}}" class="form-select form-select-sm mb-1">
+                                            {{$curCat := .CategoryID}}
+                                            {{range $.Categories}}
+                                            <option value="{{.ID}}" {{if eq .ID $curCat}}selected{{end}}>{{.Name}}</option>
+                                            {{end}}
+                                        </select>
+                                        <input type="text" name="name" form="edit-{{.ID}}" value="{{.Name}}" class="form-control form-control-sm mb-1" required>
+                                        <input type="text" name="description" form="edit-{{.ID}}" value="{{.Description}}" class="form-control form-control-sm" placeholder="Description">
+                                    </td>
+                                    <td style="width: 120px;">
+                                        <input type="number" name="price" form="edit-{{.ID}}" value="{{.Price}}" min="100" step="100" class="form-control form-control-sm" required>
+                                    </td>
+                                    <td>
+                                        <div class="form-check">
+                                            <input class="form-check-input" type="checkbox" name="is_available" form="edit-{{.ID}}" value="1" {{if .IsAvailable}}checked{{end}}>
+                                            <label class="form-check-label small">Active</label>
+                                        </div>
                                     </td>
                                     <td class="text-center">
                                         <button type="submit" form="edit-{{.ID}}" class="btn btn-warning btn-sm mb-1">Save</button>
-                                        <form method="POST" action="/menu/delete" class="d-inline"
+                                        <form method="POST" action="/manage_menu/delete" class="d-inline"
                                               onsubmit="return confirm('Delete {{.Name}}?')">
                                             <input type="hidden" name="csrf" value="{{$.User.CSRF}}">
                                             <input type="hidden" name="id" value="{{.ID}}">

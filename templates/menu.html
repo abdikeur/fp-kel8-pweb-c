@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Menu - Ricemary</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        .menu-card { transition: transform .15s ease, box-shadow .15s ease; }
+        .menu-card:hover { transform: translateY(-4px); box-shadow: 0 .5rem 1rem rgba(0,0,0,.15); }
+        .price { color: #b5651d; font-weight: 700; }
+    </style>
+</head>
+<body class="bg-light">
+    {{template "navbar" .User}}
+
+    <main class="container my-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <div>
+                <h2 class="mb-0">Our Menu</h2>
+                <p class="text-muted small mb-0">Add items to your cart to order. Logged-in members get 5% off.</p>
+            </div>
+            <a href="/cart" class="btn btn-dark">View Cart{{if gt .User.CartCount 0}} ({{.User.CartCount}}){{end}}</a>
+        </div>
+
+        {{if .Notice}}
+        <div class="alert alert-success d-flex justify-content-between align-items-center">
+            <span>{{.Notice}}</span>
+            {{if gt .User.CartCount 0}}<a href="/cart" class="btn btn-sm btn-success">Go to Cart</a>{{end}}
+        </div>
+        {{end}}
+
+        <div class="d-flex flex-wrap gap-2 mb-4">
+            <a href="/menu" class="btn btn-sm {{if eq .ActiveCategory 0}}btn-dark{{else}}btn-outline-dark{{end}}">All</a>
+            {{range .Categories}}
+            <a href="/menu?category={{.ID}}" class="btn btn-sm {{if eq $.ActiveCategory .ID}}btn-dark{{else}}btn-outline-dark{{end}}">{{.Name}}</a>
+            {{end}}
+        </div>
+
+        {{range .Groups}}
+        <h3 class="mt-4 mb-3 border-bottom pb-2">{{.Name}}</h3>
+        <div class="row g-3">
+            {{range .Items}}
+            <div class="col-md-6 col-lg-4">
+                <div class="card menu-card h-100 border-0 shadow-sm">
+                    <div class="card-body d-flex flex-column">
+                        <h5 class="card-title">{{.Name}}</h5>
+                        {{if .Description}}<p class="card-text text-muted small">{{.Description}}</p>{{end}}
+                        <div class="mt-auto d-flex justify-content-between align-items-center">
+                            <span class="price">Rp {{.Price}}</span>
+                            <form method="POST" action="/cart" class="d-inline">
+                                <input type="hidden" name="csrf" value="{{$.User.CSRF}}">
+                                <input type="hidden" name="action" value="add">
+                                <input type="hidden" name="menu_item_id" value="{{.ID}}">
+                                <input type="hidden" name="category" value="{{$.ActiveCategory}}">
+                                <button type="submit" class="btn btn-sm btn-warning fw-semibold">+ Add to Cart</button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {{end}}
+        </div>
+        {{else}}
+        <p class="text-center text-muted">No menu items found in this category.</p>
+        {{end}}
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
