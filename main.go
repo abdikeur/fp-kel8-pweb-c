@@ -26,11 +26,13 @@ func main() {
 	// Member, admin, owner
 	mux.HandleFunc("GET /member", requireMember(dashboard("My Account", "Members, admins and the owner can see this page.")))
 
-	// Admin and owner
-	mux.HandleFunc("GET /admin", requireStaff(dashboard("Admin Area", "Only admins and the owner can see this page.")))
+	// Admin and owner (Menu Management)
+	mux.HandleFunc("GET /menu", requireStaff(menuDashboardHandler))
+	mux.HandleFunc("POST /menu/create", requireStaff(createMenuHandler))
+	mux.HandleFunc("POST /menu/update", requireStaff(updateMenuHandler))
+	mux.HandleFunc("POST /menu/delete", requireStaff(deleteMenuHandler))
 
-	// Owner only
-	// Owner only
+	// Owner only (User Management)
 	mux.HandleFunc("GET /owner", requireOwner(ownerDashboardHandler))
 	mux.HandleFunc("POST /owner/users/create", requireOwner(ownerCreateUserHandler))
 	mux.HandleFunc("POST /owner/users/role", requireOwner(ownerChangeRoleHandler))

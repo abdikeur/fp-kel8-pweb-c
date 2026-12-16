@@ -1,4 +1,4 @@
-module nasiuduk-app
+module ricemary
 
 go 1.25.1
 
