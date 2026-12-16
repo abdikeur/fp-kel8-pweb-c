@@ -47,6 +47,18 @@ func main() {
 	mux.HandleFunc("POST /owner/users/role", requireOwner(ownerChangeRoleHandler))
 	mux.HandleFunc("POST /owner/users/delete", requireOwner(ownerDeleteUserHandler))
 
+	// Secure JSON REST API
+	mux.HandleFunc("POST /api/login", apiLoginHandler)
+	mux.HandleFunc("GET /api/me", apiWithSession(apiMeHandler))
+	mux.HandleFunc("POST /api/logout", apiWithSession(apiLogoutHandler))
+	mux.HandleFunc("GET /api/menus", apiWithSession(apiListMenusHandler))
+	mux.HandleFunc("POST /api/menus", apiRequireStaff(apiCreateMenuHandler))
+	mux.HandleFunc("PUT /api/menus/{id}", apiRequireStaff(apiUpdateMenuHandler))
+	mux.HandleFunc("DELETE /api/menus/{id}", apiRequireStaff(apiDeleteMenuHandler))
+	mux.HandleFunc("GET /api/orders", apiRequireAuth(apiListOrdersHandler))
+	mux.HandleFunc("POST /api/orders", apiWithSession(apiCreateOrderHandler))
+	mux.HandleFunc("PUT /api/orders/{id}", apiRequireStaff(apiUpdateOrderStatusHandler))
+
 	srv := &http.Server{
 		Addr:              ":8080",
 		Handler:           securityHeaders(limitBody(mux)),
