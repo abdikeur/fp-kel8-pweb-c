@@ -10,19 +10,26 @@ import (
 	"time"
 )
 
-// Session is what we remember about a visitor (kept on the server).
-// Role is one of: guest, member, admin, owner.
 type Session struct {
 	UserID   int
 	Username string
 	Role     string
-	CSRF     string    // secret that every state-changing request must send back
-	Expires  time.Time // idle timeout: pushed forward on every request
+	CSRF     string
+	Expires  time.Time
+	Cart     map[int]int
 }
 
 func (s Session) IsLoggedIn() bool { return s.UserID != 0 }
 func (s Session) IsOwner() bool    { return s.Role == "owner" }
 func (s Session) IsStaff() bool    { return s.Role == "admin" || s.Role == "owner" }
+
+func (s Session) CartCount() int {
+	total := 0
+	for _, qty := range s.Cart {
+		total += qty
+	}
+	return total
+}
 
 func (s Session) HasRole(roles ...string) bool {
 	for _, r := range roles {
@@ -33,17 +40,24 @@ func (s Session) HasRole(roles ...string) bool {
 	return false
 }
 
+func cloneCart(src map[int]int) map[int]int {
+	if len(src) == 0 {
+		return nil
+	}
+	dst := make(map[int]int, len(src))
+	for k, v := range src {
+		dst[k] = v
+	}
+	return dst
+}
+
 const cookieName = "session_id"
 
-// A session that is not used for this long is forgotten.
-var sessionTTL = 30 * time.Minute
-
-// Set SECURE_COOKIES=1 when the site runs behind HTTPS.
-var secureCookies = os.Getenv("SECURE_COOKIES") == "1"
-
 var (
-	sessions   = map[string]Session{} // token -> session data
-	sessionsMu sync.RWMutex           // maps are not safe for concurrent use
+	sessionTTL    = 30 * time.Minute
+	secureCookies = os.Getenv("SECURE_COOKIES") == "1"
+	sessions      = map[string]Session{}
+	sessionsMu    sync.RWMutex
 )
 
 func newToken() string {
@@ -52,11 +66,12 @@ func newToken() string {
 	return hex.EncodeToString(b)
 }
 
-// startSession creates a brand-new token on every call (prevents session fixation).
 func startSession(w http.ResponseWriter, s Session) Session {
 	token := newToken()
 	s.CSRF = newToken()
 	s.Expires = time.Now().Add(sessionTTL)
+	s.Cart = cloneCart(s.Cart)
+
 	sessionsMu.Lock()
 	sessions[token] = s
 	sessionsMu.Unlock()
@@ -77,22 +92,35 @@ func currentSession(r *http.Request) (Session, bool) {
 	if err != nil {
 		return Session{}, false
 	}
-	sessionsMu.Lock() // a write lock: we may delete or extend the session
+	sessionsMu.Lock()
 	defer sessionsMu.Unlock()
 	s, ok := sessions[c.Value]
-	if !ok {
-		return Session{}, false
-	}
-	if time.Now().After(s.Expires) {
+	if !ok || time.Now().After(s.Expires) {
 		delete(sessions, c.Value)
 		return Session{}, false
 	}
-	s.Expires = time.Now().Add(sessionTTL) // activity keeps the session alive
+	s.Expires = time.Now().Add(sessionTTL)
 	sessions[c.Value] = s
+	s.Cart = cloneCart(s.Cart)
 	return s, true
 }
 
-// cleanupSessions removes expired sessions that nobody came back for.
+func mutateCart(r *http.Request, fn func(cart map[int]int) map[int]int) {
+	c, err := r.Cookie(cookieName)
+	if err != nil {
+		return
+	}
+	sessionsMu.Lock()
+	defer sessionsMu.Unlock()
+	if s, ok := sessions[c.Value]; ok {
+		if s.Cart == nil {
+			s.Cart = map[int]int{}
+		}
+		s.Cart = fn(s.Cart)
+		sessions[c.Value] = s
+	}
+}
+
 func cleanupSessions() {
 	for range time.Tick(time.Minute) {
 		now := time.Now()
@@ -106,7 +134,6 @@ func cleanupSessions() {
 	}
 }
 
-// dropSession forgets the session on the server only (the cookie is not touched).
 func dropSession(r *http.Request) {
 	if c, err := r.Cookie(cookieName); err == nil {
 		sessionsMu.Lock()
@@ -117,17 +144,13 @@ func dropSession(r *http.Request) {
 
 func endSession(w http.ResponseWriter, r *http.Request) {
 	dropSession(r)
-	// Ask the browser to delete the cookie as well.
 	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: "", Path: "/", MaxAge: -1})
 }
 
-// ---------- Middleware (the "auth guard") ----------
+// ---------- Middleware ----------
 
-// A protected handler receives the session as a third argument.
 type protectedHandler func(w http.ResponseWriter, r *http.Request, s Session)
 
-// csrfOK: reading is always fine; anything that changes data must carry the
-// session's secret token, in a header (API) or a hidden form field (HTML).
 func csrfOK(r *http.Request, s Session) bool {
 	switch r.Method {
 	case http.MethodGet, http.MethodHead, http.MethodOptions:
@@ -140,8 +163,6 @@ func csrfOK(r *http.Request, s Session) bool {
 	return subtle.ConstantTimeCompare([]byte(token), []byte(s.CSRF)) == 1
 }
 
-// withSession: everyone gets a session. A visitor without one becomes a guest.
-// A POST without the right CSRF token is refused.
 func withSession(next protectedHandler) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		s, ok := currentSession(r)
@@ -156,7 +177,6 @@ func withSession(next protectedHandler) http.HandlerFunc {
 	}
 }
 
-// requireRole: guests are sent to /login; a logged-in user with the wrong role gets 403.
 func requireRole(roles ...string) func(protectedHandler) http.HandlerFunc {
 	return func(next protectedHandler) http.HandlerFunc {
 		return withSession(func(w http.ResponseWriter, r *http.Request, s Session) {

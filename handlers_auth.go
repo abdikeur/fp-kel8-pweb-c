@@ -17,8 +17,6 @@ type AuthPage struct {
 	Success string
 }
 
-// authenticate checks a username and password against the users table.
-// ok=false with err=nil means "wrong username or password" (we never say which).
 func authenticate(username, password string) (s Session, ok bool, err error) {
 	var hash string
 	err = db.QueryRow(
@@ -47,7 +45,7 @@ func loginHandler(w http.ResponseWriter, r *http.Request, s Session) {
 		ip := clientIP(r)
 		if wait := loginLimiter.blocked(ip); wait > 0 {
 			w.Header().Set("Retry-After", strconv.Itoa(int(wait.Seconds())+1))
-			w.WriteHeader(http.StatusTooManyRequests) // 429
+			w.WriteHeader(http.StatusTooManyRequests)
 			page.Error = "Too many failed attempts. Please wait a minute and try again."
 			tpl.ExecuteTemplate(w, "login.html", page)
 			return
@@ -60,20 +58,23 @@ func loginHandler(w http.ResponseWriter, r *http.Request, s Session) {
 			return
 		}
 		if ok {
-			loginLimiter.reset(ip) // a correct login clears the counter
-			dropSession(r)         // forget the old guest session
-			startSession(w, u)     // brand-new token and CSRF secret
-			http.Redirect(w, r, "/", http.StatusSeeOther)
+			loginLimiter.reset(ip)
+			u.Cart = s.Cart // preserve items added as a guest so they receive the 5% member discount
+			dropSession(r)
+			startSession(w, u)
+			if len(u.Cart) > 0 {
+				http.Redirect(w, r, "/cart", http.StatusSeeOther)
+			} else {
+				http.Redirect(w, r, "/", http.StatusSeeOther)
+			}
 			return
 		}
 		loginLimiter.fail(ip)
-		// Deliberately vague: don't reveal which field was wrong.
 		page.Error = "Incorrect username or password."
 	}
 	tpl.ExecuteTemplate(w, "login.html", page)
 }
 
-// Anyone can register, but only as a member. The role is never read from the form.
 func registerHandler(w http.ResponseWriter, r *http.Request, s Session) {
 	if s.IsLoggedIn() {
 		http.Redirect(w, r, "/", http.StatusSeeOther)
@@ -94,7 +95,7 @@ func registerHandler(w http.ResponseWriter, r *http.Request, s Session) {
 			page.Error = "Password must be at least 6 characters."
 		default:
 			hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
-			if err != nil { // bcrypt refuses passwords longer than 72 bytes
+			if err != nil {
 				page.Error = "Password is too long."
 				break
 			}
@@ -104,7 +105,7 @@ func registerHandler(w http.ResponseWriter, r *http.Request, s Session) {
 			switch {
 			case err == nil:
 				page.Success = "Account created. You can log in now."
-			case mysqlErrNo(err) == 1062: // duplicate value in a UNIQUE column
+			case mysqlErrNo(err) == 1062:
 				page.Error = "Username is already taken."
 			default:
 				log.Println(err)
